@@ -77,7 +77,7 @@ def test_a_domain_on_another_provider_gets_no_records(
     write_tree(store.config_path, tree)
     secrets = load_tree(store.secrets_path)
     env = {
-        "PORKBUN_API_KEY": "pk1_reconcile-test-key",
+        "PORKBUN_API_KEY": "pk1_reconcile-test-key",  # gitleaks:allow
         "PORKBUN_SECRET_API_KEY": "sk1_reconcile-test-secret",
     }
     secrets["dns_credentials"]["pb"] = {"provider": "porkbun", "env": env}
