@@ -234,8 +234,8 @@ def test_the_seeded_config_breaks_no_rule(store: Store) -> None:
             id="missing-credentials",
         ),
         pytest.param(
-            both(without_cloudflare_dns, set_config("domains", 0, "dns_provider", value="route53")),
-            "domain example.com: credentials 'cf-main' are for cloudflare, not route53",
+            both(without_cloudflare_dns, set_config("domains", 0, "dns_provider", value="porkbun")),
+            "domain example.com: credentials 'cf-main' are for cloudflare, not porkbun",
             id="credentials-of-another-provider",
         ),
         pytest.param(

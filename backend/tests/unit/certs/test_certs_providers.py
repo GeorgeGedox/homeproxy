@@ -8,9 +8,10 @@ from pathlib import Path
 import pytest
 
 from homeproxy.certs.providers import (
-    REFUSED_VARIABLES,
+    OFFERED,
     LegoProvider,
     LegoVariable,
+    catalog,
     check_paths,
     removed,
     variables,
@@ -20,12 +21,16 @@ from homeproxy.certs.providers import (
 PROCESS_VARIABLES = {"PATH", "HOME", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR"}
 
 
+def test_the_catalog_holds_only_the_offered_providers() -> None:
+    assert [p.code for p in catalog()] == list(OFFERED)
+
+
 def test_no_provider_takes_a_variable_that_changes_how_lego_runs() -> None:
     """A lego bump that documents such a name for a provider must not let it through unseen."""
     names = set().union(*variables().values())
 
     assert names
-    assert not names & (PROCESS_VARIABLES | REFUSED_VARIABLES)
+    assert not names & PROCESS_VARIABLES
     assert not [name for name in names if name.startswith(("LD_", "LEGO_"))]
 
 
@@ -33,14 +38,14 @@ def test_no_provider_takes_a_variable_that_changes_how_lego_runs() -> None:
 def secrets_dir(tmp_path: Path) -> Path:
     """`/data/secrets` with one key file, and a file outside it."""
     (tmp_path / "secrets").mkdir()
-    (tmp_path / "secrets" / "aws.ini").write_text("[default]\n")
-    (tmp_path / "outside.ini").write_text("[default]\ncredential_process = /bin/true\n")
-    (tmp_path / "secrets" / "link.ini").symlink_to(tmp_path / "outside.ini")
+    (tmp_path / "secrets" / "tsig.key").write_text('key "lab" {};\n')
+    (tmp_path / "outside.key").write_text('key "other" {};\n')
+    (tmp_path / "secrets" / "link.key").symlink_to(tmp_path / "outside.key")
     return tmp_path / "secrets"
 
 
 def test_a_path_variable_may_name_a_file_in_the_secrets_directory(secrets_dir: Path) -> None:
-    env = {"AWS_SHARED_CREDENTIALS_FILE": str(secrets_dir / "aws.ini"), "AWS_REGION": "eu-west-1"}
+    env = {"DNSUPDATE_TSIG_FILE": str(secrets_dir / "tsig.key"), "DNSUPDATE_ZONES": "example.com"}
 
     check_paths(env, secrets_dir)
 
@@ -48,28 +53,29 @@ def test_a_path_variable_may_name_a_file_in_the_secrets_directory(secrets_dir: P
 @pytest.mark.parametrize(
     "path",
     [
-        pytest.param("{root}/outside.ini", id="outside"),
-        pytest.param("{root}/secrets/../outside.ini", id="dot-dot"),
-        pytest.param("{root}/secrets/link.ini", id="symlink-out"),
-        pytest.param("secrets/aws.ini", id="relative"),
+        pytest.param("{root}/outside.key", id="outside"),
+        pytest.param("{root}/secrets/../outside.key", id="dot-dot"),
+        pytest.param("{root}/secrets/link.key", id="symlink-out"),
+        pytest.param("secrets/tsig.key", id="relative"),
         pytest.param("{root}/secrets", id="the-directory-itself"),
     ],
 )
 def test_a_path_variable_that_leads_out_of_the_secrets_directory_is_refused(
     secrets_dir: Path, path: str
 ) -> None:
-    """lego would read that file, and an AWS profile in it can run a program."""
-    env = {"AWS_SHARED_CREDENTIALS_FILE": path.format(root=secrets_dir.parent)}
+    """lego would read that file."""
+    env = {"DNSUPDATE_TSIG_FILE": path.format(root=secrets_dir.parent)}
 
-    with pytest.raises(ValueError, match="AWS_SHARED_CREDENTIALS_FILE must be the path of a file"):
+    with pytest.raises(ValueError, match="DNSUPDATE_TSIG_FILE must be the path of a file"):
         check_paths(env, secrets_dir)
 
 
 def test_a_path_variable_may_not_name_secrets_yaml(secrets_dir: Path) -> None:
-    """acme-dns saves its account to this path, which would overwrite every stored secret."""
-    env = {"ACME_DNS_STORAGE_PATH": str(secrets_dir / "secrets.yaml")}
+    env = {"DNSUPDATE_TSIG_GSS_KEYTAB_FILE": str(secrets_dir / "secrets.yaml")}
 
-    with pytest.raises(ValueError, match=r"ACME_DNS_STORAGE_PATH must not be secrets\.yaml"):
+    with pytest.raises(
+        ValueError, match=r"DNSUPDATE_TSIG_GSS_KEYTAB_FILE must not be secrets\.yaml"
+    ):
         check_paths(env, secrets_dir)
 
 

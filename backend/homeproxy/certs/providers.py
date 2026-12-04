@@ -1,14 +1,14 @@
-"""The DNS providers of the pinned lego, and the variables lego documents for each one.
+"""The DNS providers HomeProxy offers, and the variables the pinned lego documents for each one.
 
-The catalog is `lego_providers.json`, made from `lego dnshelp` by `mise run lego-providers` and
-checked in. It is a file and not read from the binary at startup, so the models validate where no
-lego binary exists (unit tests, a local backend), and a lego bump shows as a diff to review. An
-integration test fails when the file no longer matches the lego pinned in `image/Dockerfile`.
+HomeProxy offers only the providers in `OFFERED`, not every lego provider (#66). The catalog is
+`lego_providers.json`, made from `lego dnshelp` by `mise run lego-providers` and checked in. It is
+a file and not read from the binary at startup, so the models validate where no lego binary exists
+(unit tests, a local backend), and a lego bump shows as a diff to review. An integration test fails
+when the file no longer matches the lego pinned in `image/Dockerfile`.
 
 Only these variable names ever reach the lego process, so a credential cannot set `LD_PRELOAD`,
-`PATH` or anything else that changes how lego runs. Some documented variables are held back too:
-profile and config-file variables are not offered, and a path variable must name a file inside
-`/data/secrets`, so admin input cannot make lego read, write or run anything else.
+`PATH` or anything else that changes how lego runs. A path variable must name a file inside
+`/data/secrets`, so admin input cannot make lego read anything else.
 """
 
 import functools
@@ -17,6 +17,7 @@ import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Final
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
@@ -27,16 +28,17 @@ CLOUDFLARE = "cloudflare"
 SELF_SIGNED = "self-signed"
 """Not a lego provider: HomeProxy makes the certificate itself. lego codes have no hyphen, so the
 value cannot clash with one."""
-REFUSED = frozenset({"exec", "manual"})
-"""`exec` runs any program, and `manual` waits for a person to press Enter."""
-REFUSED_VARIABLES = frozenset(
-    {"AWS_PROFILE", "AWS_SDK_LOAD_CONFIG", "OCI_CONFIG_FILE", "OCI_PROFILE"}
+OFFERED: Final = (
+    CLOUDFLARE,
+    "porkbun",
+    "duckdns",
+    "digitalocean",
+    "ovh",
+    "hetzner",
+    "dnsupdate",
 )
-"""They make lego load a profile from a config file, and an AWS profile can run a program."""
-PATH_VARIABLES = frozenset(
-    {"AKAMAI_EDGERC", "HYPERONE_PASSPORT_LOCATION", "INFOBLOX_CA_CERTIFICATE"}
-)
-"""Variables that hold a file path, besides every name that ends in `_FILE` or `_PATH`."""
+"""The lego providers HomeProxy offers: free DNS that home labs use, and `dnsupdate` (RFC 2136)
+for a self-hosted DNS server."""
 
 # Upper case only: lego's lower-case `TF_VAR_*` names are aliases of upper-case ones.
 _VARIABLE = re.compile(r'^\s+- "([A-Z][A-Z0-9_]*)":\s*(.*)$')
@@ -66,23 +68,9 @@ class LegoProvider(BaseModel):
 _CATALOG = TypeAdapter(list[LegoProvider])
 
 
-def _checked_in() -> list[LegoProvider]:
-    return _CATALOG.validate_json(CATALOG_FILE.read_bytes())
-
-
 def catalog() -> list[LegoProvider]:
-    """Return the offered providers and their variables, without `REFUSED` and
-    `REFUSED_VARIABLES`."""
-    return [
-        LegoProvider(
-            code=p.code,
-            name=p.name,
-            credentials=[v for v in p.credentials if v.name not in REFUSED_VARIABLES],
-            options=[v for v in p.options if v.name not in REFUSED_VARIABLES],
-        )
-        for p in _checked_in()
-        if p.code not in REFUSED
-    ]
+    """Return the offered providers and their variables, from the checked-in catalog."""
+    return _CATALOG.validate_json(CATALOG_FILE.read_bytes())
 
 
 @functools.cache
@@ -96,12 +84,12 @@ def variables() -> dict[str, frozenset[str]]:
 
 def is_path_variable(name: str) -> bool:
     """Return whether lego reads a file path from this variable."""
-    return name.endswith(("_FILE", "_PATH")) or name in PATH_VARIABLES
+    return name.endswith(("_FILE", "_PATH"))
 
 
 def check_paths(env: Mapping[str, str], secrets_dir: Path) -> None:
     """Raise `ValueError` unless each path variable names a file inside `secrets_dir` other than
-    `secrets.yaml`, which lego could overwrite (acme-dns saves its account to its path).
+    `secrets.yaml`, which holds every other secret.
 
     The path is resolved, so `..` and symbolic links that lead out of the directory are refused.
     """
@@ -152,23 +140,21 @@ def parse_help(code: str, text: str) -> LegoProvider:
 
 
 def read_catalog(binary: str) -> list[LegoProvider]:
-    """Return every provider the lego `binary` documents, `exec` and `manual` included."""
-    listing = run([binary, "dnshelp"]).stdout
-    codes = listing.split("Supported DNS providers:")[1].split("\n\n")[0]
-    return [
-        parse_help(code, run([binary, "dnshelp", "--code", code]).stdout)
-        for code in (c.strip() for c in codes.split(","))
-    ]
+    """Return the `OFFERED` providers as the lego `binary` documents them.
+
+    Raises `RunError` when that lego lacks one of them.
+    """
+    return [parse_help(code, run([binary, "dnshelp", "--code", code]).stdout) for code in OFFERED]
 
 
 def main() -> None:
     """Print the catalog of the lego binary named in the first argument as JSON.
 
-    Exits with an error and prints no catalog if that lego lacks a provider or a variable of the
-    checked-in catalog.
+    Raises `RunError` if that lego lacks an offered provider. Exits with an error and prints no
+    catalog if it lacks a variable of the checked-in catalog.
     """
     fresh = read_catalog(sys.argv[1])
-    gone = removed(_checked_in(), fresh)
+    gone = removed(catalog(), fresh)
     if gone:
         sys.exit(f"this lego removed {', '.join(gone)}: migrate domains and credentials first")
     json.dump(_CATALOG.dump_python(fresh, mode="json"), sys.stdout, indent=2, ensure_ascii=False)

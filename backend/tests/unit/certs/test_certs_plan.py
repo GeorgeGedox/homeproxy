@@ -67,7 +67,7 @@ def test_host_outside_the_wildcard_gets_its_own_certificate(wildcard: bool, host
 @pytest.mark.parametrize(
     ("provider", "credentials"),
     [
-        pytest.param("httpreq", "lab", id="lego-provider"),
+        pytest.param("porkbun", "lab", id="lego-provider"),
         pytest.param("self-signed", None, id="self-signed"),
     ],
 )

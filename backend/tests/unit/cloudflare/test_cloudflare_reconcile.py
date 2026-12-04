@@ -73,14 +73,14 @@ def test_a_domain_on_another_provider_gets_no_records(
 ) -> None:
     """Its credentials hold no Cloudflare token, and its zone is never called."""
     tree = load_tree(store.config_path)
-    tree["domains"][1].update({"dns_provider": "route53", "credentials": "r53"})
+    tree["domains"][1].update({"dns_provider": "porkbun", "credentials": "pb"})
     write_tree(store.config_path, tree)
     secrets = load_tree(store.secrets_path)
     env = {
-        "AWS_ACCESS_KEY_ID": "AKIAEXAMPLE",
-        "AWS_SECRET_ACCESS_KEY": "reconcile-test-aws-secret-key",
+        "PORKBUN_API_KEY": "pk1_reconcile-test-key",
+        "PORKBUN_SECRET_API_KEY": "sk1_reconcile-test-secret",
     }
-    secrets["dns_credentials"]["r53"] = {"provider": "route53", "env": env}
+    secrets["dns_credentials"]["pb"] = {"provider": "porkbun", "env": env}
     write_tree(store.secrets_path, secrets)
     snapshot(store)
 

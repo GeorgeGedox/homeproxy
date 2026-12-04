@@ -64,7 +64,7 @@ These rules are settled. Do not change them without a new decision from the main
 - A snapshot restore never restores the password hash.
 - CrowdSec fails open. HAProxy skips the check for LAN ranges and for its own allowlist (`allow.lst`).
 - HomeProxy changes or deletes only the Cloudflare records that have its ownership marker. A hand-made record changes only after the admin adopts it.
-- Certificates use DNS-01 through lego, with any lego DNS provider except `exec`. Cloudflare records and DDNS need a Cloudflare zone.
+- Certificates use DNS-01 through lego, with only the providers in `OFFERED` (`homeproxy/certs/providers.py`): free DNS that home labs use, and RFC 2136 for self-hosted DNS (#66). Cloudflare records and DDNS need a Cloudflare zone.
 - The UI can edit every setting in `config.yaml` and `secrets.yaml`, and a new setting ships with its UI. The exceptions are `version`, `session_key`, `haproxy.track_branch` and `network.ipv6`.
 - The API never returns a secret. It returns only whether a secret is set. The two exceptions are the backup download and the backup token, which is shown once when it is made.
 - GeoIP blocks countries. HAProxy holds only the ranges of the countries that are blocked somewhere.

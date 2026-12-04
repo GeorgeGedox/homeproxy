@@ -28,11 +28,11 @@ FAKE_LEGO = "import json, sys\njson.dump(sys.argv[1:], open({record!r}, 'w'))\n"
 
 
 def test_credentials_of_another_provider_never_reach_lego(tmp_path: Path) -> None:
-    """A hand edit moves example.net to httpreq but keeps its Cloudflare credentials."""
+    """A hand edit moves example.net to porkbun but keeps its Cloudflare credentials."""
     shutil.copytree(DATA, tmp_path / "data")
     store = Store(tmp_path / "data")
     tree = load_tree(store.config_path)
-    tree["domains"][1]["dns_provider"] = "httpreq"
+    tree["domains"][1]["dns_provider"] = "porkbun"
     write_tree(store.config_path, tree)
     lego = Lego(tmp_path / "acme", binary=str(tmp_path / "no-lego"))
     service = CertificateService(store, HAProxyClient(), lego, tmp_path / "certs")
