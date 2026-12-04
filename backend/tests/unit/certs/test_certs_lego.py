@@ -89,31 +89,31 @@ def test_lego_solves_dns01_against_public_resolvers_with_the_token_only_in_its_e
 def test_another_provider_gets_exactly_its_variables_and_only_secrets_are_redacted(
     tmp_path: Path,
 ) -> None:
-    password = "httpreq-password-a b'c"  # noqa: S105 - a fake password
+    token = "do-token-a b'c"  # noqa: S105 - a fake token
     env = {
-        "HTTPREQ_ENDPOINT": "http://192.168.1.10:8080",
-        "HTTPREQ_PASSWORD": password,
-        "HTTPREQ_POLLING_INTERVAL": "2",
+        "DO_API_URL": "http://192.168.1.10:8080",
+        "DO_AUTH_TOKEN": token,
+        "DO_POLLING_INTERVAL": "2",
     }
-    credential = DnsCredential.model_validate({"provider": "httpreq", "env": env})
+    credential = DnsCredential.model_validate({"provider": "digitalocean", "env": env})
 
     fake_lego(tmp_path).obtain(SPEC, credential)
 
     call = recorded(tmp_path)
     assert isinstance(call["argv"], list)
-    assert ("--dns", "httpreq") in pairs(call["argv"])
+    assert ("--dns", "digitalocean") in pairs(call["argv"])
     assert call["env"] == base_env(tmp_path) | env
-    assert redact(password) == REDACTED
+    assert redact(token) == REDACTED
     plain = "every 2 s at http://192.168.1.10:8080"
     assert redact(plain) == plain
 
 
 def test_a_path_outside_the_secrets_directory_never_reaches_lego(tmp_path: Path) -> None:
     """A hand-edited `secrets.yaml` can hold any path. The API refuses it at save already."""
-    env = {"AWS_SHARED_CREDENTIALS_FILE": "/etc/passwd"}
-    credential = DnsCredential.model_validate({"provider": "route53", "env": env})
+    env = {"DNSUPDATE_TSIG_FILE": "/etc/passwd"}
+    credential = DnsCredential.model_validate({"provider": "dnsupdate", "env": env})
 
-    with pytest.raises(CertificateError, match="AWS_SHARED_CREDENTIALS_FILE"):
+    with pytest.raises(CertificateError, match="DNSUPDATE_TSIG_FILE"):
         fake_lego(tmp_path).obtain(SPEC, credential)
 
     assert not (tmp_path / "record.json").exists()

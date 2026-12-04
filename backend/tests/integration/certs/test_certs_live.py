@@ -533,31 +533,45 @@ def test_token_without_zone_read_fails_with_a_clear_error(
 # ---- other lego DNS providers ----
 
 
+DO_TOKEN = "fake-digitalocean-token"  # noqa: S105 - a fake token
+
+
 @dataclass
-class HttpReq:
-    """lego's httpreq API: its URL and the paths lego called."""
+class FakeDigitalOcean:
+    """DigitalOcean's DNS API: its URL, the TXT records lego made, and each call with its token."""
 
     url: str = ""
-    calls: list[str] = field(default_factory=list)
+    records: dict[int, tuple[str, str]] = field(default_factory=dict)
+    calls: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 @pytest.fixture
-def httpreq(cloudflare: FakeCloudflare) -> Iterator[HttpReq]:
-    """The httpreq API on a random loopback port. It puts TXT records into the fake DNS."""
-    fake = HttpReq()
+def digitalocean(cloudflare: FakeCloudflare) -> Iterator[FakeDigitalOcean]:
+    """The DigitalOcean API on a random loopback port. It puts TXT records into the fake DNS."""
+    fake = FakeDigitalOcean()
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            name, value = body["fqdn"].rstrip(".").lower(), body["value"]
-            fake.calls.append(self.path)
-            if self.path == "/present":
-                cloudflare.txt[f"{name} {value}"] = (name, value)
-            else:
-                cloudflare.txt.pop(f"{name} {value}", None)
-            self.send_response(200)
-            self.send_header("Content-Length", "0")
+            name, value = body["name"].rstrip(".").lower(), body["data"]
+            fake.calls.append(("POST", self.path, self.headers["Authorization"]))
+            record = len(fake.calls)
+            fake.records[record] = (name, value)
+            cloudflare.txt[f"{name} {value}"] = (name, value)
+            self.answer(201, json.dumps({"domain_record": {"id": record}}).encode())
+
+        def do_DELETE(self) -> None:
+            fake.calls.append(("DELETE", self.path, self.headers["Authorization"]))
+            name, value = fake.records.pop(int(self.path.rsplit("/", 1)[1]))
+            cloudflare.txt.pop(f"{name} {value}", None)
+            self.answer(204, b"")
+
+        def answer(self, status: int, data: bytes) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
             self.end_headers()
+            self.wfile.write(data)
 
         def log_message(self, format: str, *args: Any) -> None:
             pass
@@ -570,15 +584,15 @@ def httpreq(cloudflare: FakeCloudflare) -> Iterator[HttpReq]:
 
 
 def test_a_domain_on_another_lego_provider_gets_its_certificate(
-    live: Live, httpreq: HttpReq, cloudflare: FakeCloudflare
+    live: Live, digitalocean: FakeDigitalOcean, cloudflare: FakeCloudflare
 ) -> None:
-    """example.net moves to lego's httpreq provider, with only its own variable."""
+    """example.net moves to lego's digitalocean provider, with only its own variables."""
     config = load_tree(live.data / "config" / "config.yaml")
-    config["domains"][1].update({"dns_provider": "httpreq", "credentials": "hr"})
+    config["domains"][1].update({"dns_provider": "digitalocean", "credentials": "do"})
     write_tree(live.data / "config" / "config.yaml", config)
     secrets = load_tree(live.data / "secrets" / "secrets.yaml")
-    credential = {"provider": "httpreq", "env": {"HTTPREQ_ENDPOINT": httpreq.url}}
-    secrets["dns_credentials"]["hr"] = credential
+    env = {"DO_AUTH_TOKEN": DO_TOKEN, "DO_API_URL": digitalocean.url}
+    secrets["dns_credentials"]["do"] = {"provider": "digitalocean", "env": env}
     write_tree(live.data / "secrets" / "secrets.yaml", secrets)
 
     live.service.renew("example.net")
@@ -586,7 +600,11 @@ def test_a_domain_on_another_lego_provider_gets_its_certificate(
     served = live.served("app.example.net")
     assert dns_names(served) == {"example.net", "*.example.net"}
     assert "Pebble" in served.issuer.rfc4514_string()
-    assert httpreq.calls.count("/present") == 2  # the apex and the wildcard
+    posts = [call for call in digitalocean.calls if call[0] == "POST"]
+    # The apex and the wildcard, each in the zone lego found through the fake DNS.
+    assert posts == [("POST", "/v2/domains/example.net/records", f"Bearer {DO_TOKEN}")] * 2
+    assert {call[2] for call in digitalocean.calls} == {f"Bearer {DO_TOKEN}"}
+    assert digitalocean.records == {}
     assert cloudflare.txt == {}
 
 

@@ -20,8 +20,7 @@ def _provider(code: str) -> str:
 
 
 DnsProvider = Annotated[str, AfterValidator(_provider)]
-"""A lego DNS provider code, such as `cloudflare` or `route53`, or `self-signed`. `exec` and
-`manual` are refused."""
+"""A lego DNS provider code from `OFFERED`, such as `cloudflare` or `porkbun`, or `self-signed`."""
 
 
 class DomainCloudflare(StrictModel):

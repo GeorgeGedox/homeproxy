@@ -229,11 +229,11 @@ def test_the_job_is_quiet_before_setup(
 def test_a_domain_on_another_provider_gets_no_ddns(
     cloudflare: FakeCloudflare, store: Store, wan: FakeWan
 ) -> None:
-    set_config(store, "domains", 0, "dns_provider", value="route53")
+    set_config(store, "domains", 0, "dns_provider", value="porkbun")
     config, secrets = store.load_config(), store.load_secrets()
 
     assert update_ddns(config, secrets, wan_url=wan.url) == []
-    with pytest.raises(DdnsError, match=r"example\.com uses the DNS provider route53"):
+    with pytest.raises(DdnsError, match=r"example\.com uses the DNS provider porkbun"):
         adopt(config, secrets, "example.com")
     assert (cloudflare.calls, wan.calls) == ([], 0)
 

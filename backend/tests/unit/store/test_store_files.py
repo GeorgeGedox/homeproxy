@@ -240,7 +240,7 @@ def _unique_secrets() -> Secrets:
             "session_key": base64.b64encode(secrets.token_bytes(32)).decode(),
             "dns_credentials": {
                 "cf": {"provider": "cloudflare", "api_token": f"api-{token}"},
-                "r53": {"provider": "route53", "env": {"AWS_SECRET_ACCESS_KEY": f"aws-{token}"}},
+                "pb": {"provider": "porkbun", "env": {"PORKBUN_SECRET_API_KEY": f"pb-{token}"}},
             },
             "basic_auth": {
                 "route": {

@@ -2,6 +2,27 @@
 
 HomeProxy gets its certificates from Let's Encrypt with a DNS challenge through the domain's DNS provider. HAProxy never has to be reachable from the internet for this, and a wildcard certificate covers every host under a zone.
 
+## In the dashboard
+
+Each domain has a certificate setting. To set it:
+
+1. Open **Domains**.
+2. Click **Add domain**, or open a domain to edit it.
+3. In **Domain**, enter the zone, for example `example.com`.
+4. Select how the domain gets HTTPS:
+   - **Let's Encrypt via Cloudflare**: a trusted certificate. Cloudflare DNS records and DDNS also become available.
+   - **Let's Encrypt via another DNS provider**: a trusted certificate. Select the provider in **DNS provider**.
+   - **Self-signed**: HTTPS that browsers warn about. It needs no account.
+   - **No certificate**: plain HTTP only.
+5. For a wildcard certificate, turn on **One wildcard certificate for \*.example.com**. If it is off, each host gets its own certificate.
+6. Under the credentials of the provider, select stored credentials, or select **New credentials** and enter them.
+7. Click **Stage change**.
+8. Click **Apply** in the bar at the bottom.
+
+HomeProxy then gets the certificates. The job list shows each issuance and its result.
+
+In `config.yaml`, these settings are the domain keys `dns_provider`, `credentials` and `wildcard_cert`. The credentials are in `secrets.yaml`. The sections below give the details.
+
 ## What gets a certificate
 
 | Config | Certificate |
@@ -16,22 +37,33 @@ A host belongs to the domain with the longest matching zone. Until a certificate
 
 ## DNS providers
 
-Each domain names its DNS provider in `dns_provider`, with its credentials in `credentials`. Give both or neither, or `dns_provider: self-signed` alone. A domain with neither gets no certificate, and lego never runs for it. `wildcard_cert` is then false, and `true` is refused. Any DNS provider of the bundled lego works, except two: `exec`, which runs any program, and `manual`, which waits for a person. `GET /api/v1/domains/providers` lists the providers with the variables each one takes.
+Each domain names its DNS provider in `dns_provider`, with its credentials in `credentials`. Give both or neither, or `dns_provider: self-signed` alone. A domain with neither gets no certificate, and lego never runs for it. `wildcard_cert` is then false, and `true` is refused. `GET /api/v1/domains/providers` lists the providers with the variables each one takes.
+
+HomeProxy supports these DNS providers:
+
+| Provider | `dns_provider` |
+| --- | --- |
+| Cloudflare | `cloudflare` |
+| DigitalOcean | `digitalocean` |
+| Duck DNS | `duckdns` |
+| Hetzner | `hetzner` |
+| OVHcloud | `ovh` |
+| Porkbun | `porkbun` |
+| Your own DNS server that accepts RFC 2136 updates, for example BIND, Technitium or PowerDNS | `dnsupdate` |
+
+Each of these providers gives free DNS, or free DNS for a domain that you register with it. HomeProxy does not support the other lego providers. If your DNS provider is not in the list, move the DNS of your zone to one of these providers. You can also use a self-signed certificate.
 
 Cloudflare takes one API token, described below. Every other provider takes the environment variables that lego documents for it, for example:
 
 ```yaml
 # secrets.yaml
 dns_credentials:
-  r53: {provider: route53, env: {AWS_ACCESS_KEY_ID: "...", AWS_SECRET_ACCESS_KEY: "..."}}
+  pb: {provider: porkbun, env: {PORKBUN_API_KEY: "...", PORKBUN_SECRET_API_KEY: "..."}}
 ```
 
 Any other variable name is refused, also a lower-case one, so a credential cannot set a variable such as `LD_PRELOAD` or `PATH` for lego. lego starts with only these variables, a fixed `PATH` and a private `HOME`, and with nothing else from HomeProxy's environment. HomeProxy cannot check them when you save the domain. The first issuance checks them, and a failure shows in the job list with lego's message.
 
-Some variables that lego documents are held back:
-
-- Profile and config-file variables are not offered: `AWS_PROFILE`, `AWS_SDK_LOAD_CONFIG`, `OCI_CONFIG_FILE` and `OCI_PROFILE`. A profile can make lego run a program.
-- A variable that holds a file path, such as `AWS_SHARED_CREDENTIALS_FILE` or `GCE_SERVICE_ACCOUNT_FILE`, must name a file inside `/data/secrets`. A path that leads out of it, also through `..` or a symbolic link, is refused, and so is `secrets.yaml` itself: lego writes to some of these files, such as `ACME_DNS_STORAGE_PATH`. Where the provider also takes the content itself, such as `GCE_SERVICE_ACCOUNT`, use that instead.
+A variable that holds a file path, such as `DNSUPDATE_TSIG_FILE`, must name a file inside `/data/secrets`. HomeProxy refuses a path that leads out of this directory, also through `..` or a symbolic link. It also refuses `secrets.yaml` itself. To keep the TSIG key in `secrets.yaml` instead of in a file, use `DNSUPDATE_TSIG_KEY` and `DNSUPDATE_TSIG_SECRET`.
 
 Values whose variable name holds a word such as `KEY`, `SECRET`, `TOKEN` or `PASSWORD`, and that are at least 8 characters and not only digits, are hidden in logs and error messages. Settings such as a region, a TTL or an interval are not hidden, so that their digits do not garble other text.
 

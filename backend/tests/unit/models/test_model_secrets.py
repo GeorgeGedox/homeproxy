@@ -131,10 +131,10 @@ def test_bad_api_token_is_rejected(token: str) -> None:
 
 
 def test_credentials_of_any_lego_provider_hold_its_documented_variables() -> None:
-    env = {"AWS_ACCESS_KEY_ID": "AKIAEXAMPLE", "AWS_SECRET_ACCESS_KEY": "a b'c\"d"}
-    data = secrets(dns_credentials={"r53": {"provider": "route53", "env": env}})
+    env = {"OVH_APPLICATION_KEY": "AKIAEXAMPLE", "OVH_APPLICATION_SECRET": "a b'c\"d"}
+    data = secrets(dns_credentials={"ovh": {"provider": "ovh", "env": env}})
 
-    loaded = Secrets.model_validate(data).dns_credentials["r53"]
+    loaded = Secrets.model_validate(data).dns_credentials["ovh"]
 
     assert {name: value.get_secret_value() for name, value in loaded.env.items()} == env
     assert "AKIAEXAMPLE" not in loaded.model_dump_json()
@@ -142,25 +142,25 @@ def test_credentials_of_any_lego_provider_hold_its_documented_variables() -> Non
 
 def test_only_variables_that_hold_secrets_are_registered_for_redaction() -> None:
     """`redact` replaces every occurrence, so a TTL of `10` would garble HAProxy's answers."""
-    key, key_id = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "AKIAIOSFODNN7EXAMPLE"
+    secret, key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "tsig-lab.example.com"
     env = {
-        "AWS_SECRET_ACCESS_KEY": key,
-        "AWS_ACCESS_KEY_ID": key_id,
-        "AWS_REGION": "us-east-1",
-        "AWS_TTL": "10",
-        "AWS_POLLING_INTERVAL": "2",
-        "AWS_MAX_RETRIES": "12345678",
-        "AWS_PRIVATE_ZONE": "true",
+        "DNSUPDATE_TSIG_SECRET": secret,
+        "DNSUPDATE_TSIG_KEY": key,
+        "DNSUPDATE_NAMESERVER": "192.168.1.10:53",
+        "DNSUPDATE_TTL": "10",
+        "DNSUPDATE_POLLING_INTERVAL": "2",
+        "DNSUPDATE_DNS_TIMEOUT": "12345678",
+        "DNSUPDATE_TSIG_ALGORITHM": "hmac-sha256.",
     }
-    data = secrets(dns_credentials={"r53": {"provider": "route53", "env": env}})
+    data = secrets(dns_credentials={"ns": {"provider": "dnsupdate", "env": env}})
 
-    credential = Secrets.model_validate(data).dns_credentials["r53"]
+    credential = Secrets.model_validate(data).dns_credentials["ns"]
 
-    assert {value.get_secret_value() for value in credential.secret_values()} == {key, key_id}
+    assert {value.get_secret_value() for value in credential.secret_values()} == {secret, key}
 
 
-HTTPREQ = "httpreq"
-ENDPOINT = {"HTTPREQ_ENDPOINT": "http://192.168.1.10:8080"}
+DIGITALOCEAN = "digitalocean"
+ENDPOINT = {"DO_API_URL": "http://192.168.1.10:8080"}
 CREDENTIAL = ("dns_credentials", "x")
 
 
@@ -172,28 +172,28 @@ CREDENTIAL = ("dns_credentials", "x")
         ({"provider": "self-signed"}, (*CREDENTIAL, "provider")),
         ({"provider": "route54", "env": ENDPOINT}, (*CREDENTIAL, "provider")),
         ({"provider": "Cloudflare", "api_token": TOKEN}, (*CREDENTIAL, "provider")),
-        ({"provider": HTTPREQ, "env": {**ENDPOINT, "LD_PRELOAD": "/data/x.so"}}, CREDENTIAL),
-        ({"provider": HTTPREQ, "env": {"PATH": "/data"}}, CREDENTIAL),
-        ({"provider": HTTPREQ, "env": {"HOME": "/data"}}, CREDENTIAL),
-        ({"provider": "route53", "env": ENDPOINT}, CREDENTIAL),
+        ({"provider": DIGITALOCEAN, "env": {**ENDPOINT, "LD_PRELOAD": "/data/x.so"}}, CREDENTIAL),
+        ({"provider": DIGITALOCEAN, "env": {"PATH": "/data"}}, CREDENTIAL),
+        ({"provider": DIGITALOCEAN, "env": {"HOME": "/data"}}, CREDENTIAL),
+        ({"provider": "porkbun", "env": ENDPOINT}, CREDENTIAL),
         (
-            {"provider": HTTPREQ, "env": {"httpreq_endpoint": "http://x"}},
-            (*CREDENTIAL, "env", "httpreq_endpoint", "[key]"),
+            {"provider": DIGITALOCEAN, "env": {"do_api_url": "http://x"}},
+            (*CREDENTIAL, "env", "do_api_url", "[key]"),
         ),
         (
-            {"provider": HTTPREQ, "env": {"HTTPREQ ENDPOINT": "http://x"}},
-            (*CREDENTIAL, "env", "HTTPREQ ENDPOINT", "[key]"),
+            {"provider": DIGITALOCEAN, "env": {"DO API_URL": "http://x"}},
+            (*CREDENTIAL, "env", "DO API_URL", "[key]"),
         ),
-        ({"provider": HTTPREQ, "api_token": TOKEN}, CREDENTIAL),
+        ({"provider": DIGITALOCEAN, "api_token": TOKEN}, CREDENTIAL),
         ({"provider": "cloudflare", "env": {"CF_DNS_API_TOKEN": TOKEN}}, CREDENTIAL),
         ({"provider": "cloudflare"}, CREDENTIAL),
         (
-            {"provider": HTTPREQ, "env": {"HTTPREQ_ENDPOINT": "http://x\nINJECTED=1"}},
-            (*CREDENTIAL, "env", "HTTPREQ_ENDPOINT"),
+            {"provider": DIGITALOCEAN, "env": {"DO_API_URL": "http://x\nINJECTED=1"}},
+            (*CREDENTIAL, "env", "DO_API_URL"),
         ),
         (
-            {"provider": HTTPREQ, "env": {"HTTPREQ_ENDPOINT": "****"}},
-            (*CREDENTIAL, "env", "HTTPREQ_ENDPOINT"),
+            {"provider": DIGITALOCEAN, "env": {"DO_API_URL": "****"}},
+            (*CREDENTIAL, "env", "DO_API_URL"),
         ),
     ],
     ids=[

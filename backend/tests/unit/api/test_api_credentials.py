@@ -33,23 +33,23 @@ SECRETS = (
 
 
 @pytest.fixture
-def aws(lab: Path, api: TestClient) -> Path:
-    """`lab` with route53 credentials `r53`, which only the pending domain example.org uses, and
-    httpreq credentials `hr`, which no domain uses."""
+def rfc2136(lab: Path, api: TestClient) -> Path:
+    """`lab` with dnsupdate credentials `ns`, which only the pending domain example.org uses, and
+    digitalocean credentials `do`, which no domain uses."""
     with (lab / "secrets" / "secrets.yaml").open("a") as secrets:
         secrets.write(
-            "  r53: {provider: route53, env: "
-            f"{{AWS_ACCESS_KEY_ID: {SHORT_KEY}, AWS_SECRET_ACCESS_KEY: {SECRET_KEY}, "
-            "AWS_REGION: us-east-1}}\n"
-            "  hr: {provider: httpreq, env: "
-            f"{{HTTPREQ_ENDPOINT: '{ENDPOINT}', HTTPREQ_PASSWORD: '{DIGITS_PASSWORD}'}}}}\n"
+            "  ns: {provider: dnsupdate, env: "
+            f"{{DNSUPDATE_TSIG_KEY: {SHORT_KEY}, DNSUPDATE_TSIG_SECRET: {SECRET_KEY}, "
+            "DNSUPDATE_NAMESERVER: '192.168.1.10:53'}}\n"
+            "  do: {provider: digitalocean, env: "
+            f"{{DO_API_URL: '{ENDPOINT}', DO_AUTH_TOKEN: '{DIGITS_PASSWORD}'}}}}\n"
         )
-    org = {"zone": "example.org", "dns_provider": "route53", "credentials": "r53"}
+    org = {"zone": "example.org", "dns_provider": "dnsupdate", "credentials": "ns"}
     assert api.post("/api/v1/domains", json=org).status_code == 201
     return lab
 
 
-@pytest.mark.usefixtures("aws")
+@pytest.mark.usefixtures("rfc2136")
 def test_the_list_shows_plain_values_and_masks_secrets(api: TestClient) -> None:
     """A value whose name marks a secret is null, also when it is short or only digits. The other
     values are shown."""
@@ -63,25 +63,25 @@ def test_the_list_shows_plain_values_and_masks_secrets(api: TestClient) -> None:
             "zones": ["example.com"],
         },
         {
-            "name": "hr",
-            "provider": "httpreq",
-            "variables": {"HTTPREQ_ENDPOINT": ENDPOINT, "HTTPREQ_PASSWORD": None},
+            "name": "do",
+            "provider": "digitalocean",
+            "variables": {"DO_API_URL": ENDPOINT, "DO_AUTH_TOKEN": None},
             "zones": [],
         },
         {
-            "name": "r53",
-            "provider": "route53",
+            "name": "ns",
+            "provider": "dnsupdate",
             "variables": {
-                "AWS_ACCESS_KEY_ID": None,
-                "AWS_SECRET_ACCESS_KEY": None,
-                "AWS_REGION": "us-east-1",
+                "DNSUPDATE_TSIG_KEY": None,
+                "DNSUPDATE_TSIG_SECRET": None,
+                "DNSUPDATE_NAMESERVER": "192.168.1.10:53",
             },
             "zones": ["example.org"],
         },
     ]
 
 
-@pytest.mark.usefixtures("aws", "cloudflare")
+@pytest.mark.usefixtures("rfc2136", "cloudflare")
 @pytest.mark.parametrize(
     ("method", "path", "body", "status"),
     [
@@ -89,20 +89,20 @@ def test_the_list_shows_plain_values_and_masks_secrets(api: TestClient) -> None:
         ("put", "/cf-main", {"api_token": CLOUDFLARE_TOKEN}, 200),
         (
             "put",
-            "/r53",
+            "/ns",
             {
                 "env": {
-                    "AWS_ACCESS_KEY_ID": SENT_SHORT,
-                    "AWS_SECRET_ACCESS_KEY": SENT_DIGITS,
-                    "AWS_REGION": None,
+                    "DNSUPDATE_TSIG_KEY": SENT_SHORT,
+                    "DNSUPDATE_TSIG_SECRET": SENT_DIGITS,
+                    "DNSUPDATE_NAMESERVER": None,
                 }
             },
             200,
         ),
         ("put", "/cf-main", {"api_token": BAD_TOKEN}, 400),
-        ("put", "/r53", {"env": {"AWS_SHARED_CREDENTIALS_FILE": PATH}}, 422),
-        ("put", "/r53", {"env": {"AWS_ACCESS_KEY_ID": "x"}, "api_token": NEW_TOKEN}, 422),
-        ("delete", "/r53", None, 409),
+        ("put", "/ns", {"env": {"DNSUPDATE_TSIG_FILE": PATH}}, 422),
+        ("put", "/ns", {"env": {"DNSUPDATE_TSIG_KEY": "x"}, "api_token": NEW_TOKEN}, 422),
+        ("delete", "/ns", None, 409),
     ],
     ids=[
         "list",
@@ -152,63 +152,66 @@ def test_a_new_token_must_read_every_live_and_pending_zone_that_uses_it(
 
 
 def test_a_replace_keeps_values_sent_as_null_and_removes_those_left_out(
-    aws: Path, api: TestClient
+    rfc2136: Path, api: TestClient
 ) -> None:
     """The UI sends a masked secret back as null. The provider stays, and the audit log has the
     name only."""
-    body = {"env": {"AWS_SECRET_ACCESS_KEY": None, "AWS_REGION": "eu-west-1"}}
+    body = {"env": {"DNSUPDATE_TSIG_SECRET": None, "DNSUPDATE_NAMESERVER": "192.168.1.11:53"}}
 
-    response = api.put(f"{CREDENTIALS}/r53", json=body)
+    response = api.put(f"{CREDENTIALS}/ns", json=body)
 
     assert response.json()["variables"] == {
-        "AWS_SECRET_ACCESS_KEY": None,
-        "AWS_REGION": "eu-west-1",
+        "DNSUPDATE_TSIG_SECRET": None,
+        "DNSUPDATE_NAMESERVER": "192.168.1.11:53",
     }
-    credential = Store(aws).load_secrets().dns_credentials["r53"]
-    assert credential.provider == "route53"
+    credential = Store(rfc2136).load_secrets().dns_credentials["ns"]
+    assert credential.provider == "dnsupdate"
     stored = {n: v.get_secret_value() for n, v in credential.env.items()}
-    assert stored == {"AWS_SECRET_ACCESS_KEY": SECRET_KEY, "AWS_REGION": "eu-west-1"}
+    assert stored == {
+        "DNSUPDATE_TSIG_SECRET": SECRET_KEY,
+        "DNSUPDATE_NAMESERVER": "192.168.1.11:53",
+    }
     entry = api.get("/api/v1/audit").json()[0]
-    assert (entry["action"], entry["details"]) == ("credentials.replace", {"name": "r53"})
+    assert (entry["action"], entry["details"]) == ("credentials.replace", {"name": "ns"})
 
 
 @pytest.mark.parametrize(
     ("name", "status", "zones"),
-    [("cf-main", 409, "example.com"), ("r53", 409, "example.org"), ("other", 404, None)],
+    [("cf-main", 409, "example.com"), ("ns", 409, "example.org"), ("other", 404, None)],
     ids=["live", "pending", "unknown"],
 )
 def test_credentials_in_use_or_unknown_are_not_removed(
-    aws: Path, api: TestClient, name: str, status: int, zones: str | None
+    rfc2136: Path, api: TestClient, name: str, status: int, zones: str | None
 ) -> None:
-    before = (aws / "secrets" / "secrets.yaml").read_bytes()
+    before = (rfc2136 / "secrets" / "secrets.yaml").read_bytes()
 
     response = api.delete(f"{CREDENTIALS}/{name}")
 
     assert response.status_code == status
     if zones is not None:
         assert response.json()["error"]["message"] == f"Domains use these credentials: {zones}."
-    assert (aws / "secrets" / "secrets.yaml").read_bytes() == before
+    assert (rfc2136 / "secrets" / "secrets.yaml").read_bytes() == before
 
 
-def test_unused_credentials_are_removed(aws: Path, api: TestClient) -> None:
-    assert api.delete(f"{CREDENTIALS}/hr").status_code == 204
+def test_unused_credentials_are_removed(rfc2136: Path, api: TestClient) -> None:
+    assert api.delete(f"{CREDENTIALS}/do").status_code == 204
 
-    assert [c["name"] for c in api.get(CREDENTIALS).json()] == ["cf-main", "r53"]
-    assert "hr" not in Store(aws).load_secrets().dns_credentials
+    assert [c["name"] for c in api.get(CREDENTIALS).json()] == ["cf-main", "ns"]
+    assert "do" not in Store(rfc2136).load_secrets().dns_credentials
 
 
 @pytest.mark.parametrize(
     ("body", "code"),
-    [({}, "credentials_empty"), ({"env": {"AWS_TTL": None}}, "credentials_not_stored")],
+    [({}, "credentials_empty"), ({"env": {"DNSUPDATE_TTL": None}}, "credentials_not_stored")],
     ids=["nothing", "keep-unstored"],
 )
 def test_a_replace_without_values_is_refused(
-    aws: Path, api: TestClient, body: dict[str, Any], code: str
+    rfc2136: Path, api: TestClient, body: dict[str, Any], code: str
 ) -> None:
     """The result would hold no values, or keep one that is not stored."""
-    before = (aws / "secrets" / "secrets.yaml").read_bytes()
+    before = (rfc2136 / "secrets" / "secrets.yaml").read_bytes()
 
-    response = api.put(f"{CREDENTIALS}/r53", json=body)
+    response = api.put(f"{CREDENTIALS}/ns", json=body)
 
     assert (response.status_code, response.json()["error"]["code"]) == (422, code)
-    assert (aws / "secrets" / "secrets.yaml").read_bytes() == before
+    assert (rfc2136 / "secrets" / "secrets.yaml").read_bytes() == before

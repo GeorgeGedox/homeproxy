@@ -115,18 +115,17 @@ def test_an_edit_uses_the_stored_token_and_keeps_the_zone(lab: Path, api: TestCl
 ENDPOINT = "http://192.168.1.10:8080/acme-endpoint-value"
 
 
-def httpreq(**env: str) -> dict[str, Any]:
-    """A domain body on lego's httpreq provider with new credentials."""
-    return domain(dns_provider="httpreq", credentials="hr", env=env)
+def digitalocean(**env: str) -> dict[str, Any]:
+    """A domain body on lego's digitalocean provider with new credentials."""
+    return domain(dns_provider="digitalocean", credentials="do", env=env)
 
 
 def test_the_provider_catalog_lists_each_provider_with_its_variables(api: TestClient) -> None:
     catalog = {p["code"]: p for p in api.get(f"{DOMAINS}/providers").json()}
 
-    assert {"cloudflare", "route53", "httpreq"} <= set(catalog)
-    assert not {"exec", "manual"} & set(catalog)
-    names = [v["name"] for v in catalog["httpreq"]["credentials"]]
-    assert names == ["HTTPREQ_ENDPOINT", "HTTPREQ_MODE"]
+    assert {"cloudflare", "digitalocean"} <= set(catalog)
+    names = [v["name"] for v in catalog["digitalocean"]["credentials"]]
+    assert names == ["DO_AUTH_TOKEN"]
 
 
 def test_a_domain_on_another_provider_is_saved_with_its_variables(
@@ -134,17 +133,17 @@ def test_a_domain_on_another_provider_is_saved_with_its_variables(
 ) -> None:
     """No token check runs, the variables reach `secrets.yaml` only, and the API says why the
     Cloudflare features are off for the domain. Its GET answer saves back unchanged."""
-    response = api.post(DOMAINS, json=httpreq(HTTPREQ_ENDPOINT=ENDPOINT))
+    response = api.post(DOMAINS, json=digitalocean(DO_API_URL=ENDPOINT))
 
     assert response.status_code == 201
     assert ENDPOINT not in response.text
-    credential = Store(lab).load_secrets().dns_credentials["hr"]
-    assert credential.provider == "httpreq"
-    assert credential.env["HTTPREQ_ENDPOINT"].get_secret_value() == ENDPOINT
+    credential = Store(lab).load_secrets().dns_credentials["do"]
+    assert credential.provider == "digitalocean"
+    assert credential.env["DO_API_URL"].get_secret_value() == ENDPOINT
     reasons = {d["zone"]: d["cloudflare_off_reason"] for d in api.get(DOMAINS).json()}
     assert reasons == {
         "example.com": None,
-        "example.net": "example.net uses the DNS provider httpreq, not Cloudflare",
+        "example.net": "example.net uses the DNS provider digitalocean, not Cloudflare",
     }
     shown = api.get(f"{DOMAINS}/example.net").json()
     assert api.put(f"{DOMAINS}/example.net", json=shown).status_code == 200
@@ -155,8 +154,8 @@ def test_a_domain_on_another_provider_is_saved_with_its_variables(
 @pytest.mark.parametrize(
     "body",
     [
-        httpreq(HTTPREQ_ENDPOINT=ENDPOINT, LD_PRELOAD="/data/evil.so"),
-        domain(dns_provider="exec", credentials="hr", env={"EXEC_PATH": "/data/evil"}),
+        digitalocean(DO_API_URL=ENDPOINT, LD_PRELOAD="/data/evil.so"),
+        domain(dns_provider="exec", credentials="do", env={"EXEC_PATH": "/data/evil"}),
     ],
     ids=["ld-preload", "exec"],
 )
@@ -174,32 +173,39 @@ def test_credentials_that_do_not_fit_the_provider_are_refused(
     assert (lab / "secrets" / "secrets.yaml").read_bytes() == secrets
 
 
-ENDPOINT_ENV = {"HTTPREQ_ENDPOINT": ENDPOINT}
+ENDPOINT_ENV = {"DO_API_URL": ENDPOINT}
 
 
 @pytest.mark.parametrize(
     ("method", "path", "body", "code"),
     [
-        ("post", "", domain(dns_provider="httpreq", credentials="cf-main"), "credentials_provider"),
         (
             "post",
             "",
-            domain(dns_provider="httpreq", credentials="cf-main", env=ENDPOINT_ENV),
+            domain(dns_provider="digitalocean", credentials="cf-main"),
+            "credentials_provider",
+        ),
+        (
+            "post",
+            "",
+            domain(dns_provider="digitalocean", credentials="cf-main", env=ENDPOINT_ENV),
             "credentials_in_use",
         ),
         (
             "put",
             "/example.com",
-            domain("example.com", dns_provider="httpreq", credentials="cf-main", env=ENDPOINT_ENV),
+            domain(
+                "example.com", dns_provider="digitalocean", credentials="cf-main", env=ENDPOINT_ENV
+            ),
             "credentials_in_use",
         ),
         (
             "post",
             "",
             domain(
-                dns_provider="route53",
-                credentials="r53",
-                env={"AWS_SHARED_CREDENTIALS_FILE": "/etc/passwd"},
+                dns_provider="dnsupdate",
+                credentials="ns",
+                env={"DNSUPDATE_TSIG_FILE": "/etc/passwd"},
             ),
             "path_outside_secrets",
         ),
@@ -231,7 +237,7 @@ def test_credentials_of_a_domain_removed_only_in_pending_keep_their_provider(
     assert api.delete("/api/v1/routes/app").status_code == 204
     assert api.delete(f"{DOMAINS}/example.com").status_code == 204
 
-    body = domain(dns_provider="httpreq", credentials="cf-main", env=ENDPOINT_ENV)
+    body = domain(dns_provider="digitalocean", credentials="cf-main", env=ENDPOINT_ENV)
     response = api.post(DOMAINS, json=body)
 
     assert (response.status_code, response.json()["error"]["code"]) == (422, "credentials_in_use")

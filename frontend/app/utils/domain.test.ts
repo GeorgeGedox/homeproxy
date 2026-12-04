@@ -7,7 +7,7 @@ const cloudflareDomain = {
 };
 const stored: StoredCredential[] = [
   { name: "cf-main", provider: "cloudflare", variables: { api_token: null }, zones: ["example.com", "example.net"] },
-  { name: "r53", provider: "route53", variables: { AWS_ACCESS_KEY_ID: null, AWS_SECRET_ACCESS_KEY: null, AWS_REGION: "eu-west-1" }, zones: ["example.org"] },
+  { name: "ovh", provider: "ovh", variables: { OVH_APPLICATION_KEY: null, OVH_APPLICATION_SECRET: null, OVH_ENDPOINT: "ovh-eu" }, zones: ["example.org"] },
 ];
 
 describe("the domain form", () => {
@@ -27,16 +27,16 @@ describe("the domain form", () => {
   });
 
   it("replaces stored keys: an untouched secret as null, a cleared plain value left out", () => {
-    const form = domainFormOf({ zone: "example.org", dns_provider: "route53", credentials: "r53", wildcard_cert: true });
+    const form = domainFormOf({ zone: "example.org", dns_provider: "ovh", credentials: "ovh", wildcard_cert: true });
     expect(credentialUpdate(form, stored[1])).toBeUndefined();
-    const replacing = { ...form, replacing: true, env: { AWS_SECRET_ACCESS_KEY: "a-new-secret", AWS_REGION: "eu-west-1" } };
-    expect(credentialUpdate(replacing, stored[1])).toEqual({ env: { AWS_ACCESS_KEY_ID: null, AWS_SECRET_ACCESS_KEY: "a-new-secret", AWS_REGION: "eu-west-1" } });
+    const replacing = { ...form, replacing: true, env: { OVH_APPLICATION_SECRET: "a-new-secret", OVH_ENDPOINT: "ovh-eu" } };
+    expect(credentialUpdate(replacing, stored[1])).toEqual({ env: { OVH_APPLICATION_KEY: null, OVH_APPLICATION_SECRET: "a-new-secret", OVH_ENDPOINT: "ovh-eu" } });
     // A plain value cleared in the form is left out, which removes it.
-    expect(credentialUpdate({ ...replacing, env: { AWS_REGION: "" } }, stored[1])).toEqual({ env: { AWS_ACCESS_KEY_ID: null, AWS_SECRET_ACCESS_KEY: null } });
+    expect(credentialUpdate({ ...replacing, env: { OVH_ENDPOINT: "" } }, stored[1])).toEqual({ env: { OVH_APPLICATION_KEY: null, OVH_APPLICATION_SECRET: null } });
   });
 
   it("sends no keys for new credentials left empty, so the server names what is missing", () => {
-    const form = { ...blankDomainForm(), zone: "example.org", https: "other" as const, provider: "route53", credentials: "route53" };
-    expect(domainBody(form)).toMatchObject({ dns_provider: "route53", credentials: "route53", env: null });
+    const form = { ...blankDomainForm(), zone: "example.org", https: "other" as const, provider: "ovh", credentials: "ovh" };
+    expect(domainBody(form)).toMatchObject({ dns_provider: "ovh", credentials: "ovh", env: null });
   });
 });
