@@ -16,11 +16,11 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.0",
-    "@types/node": "24.10.1",
+    "@types/node": "26.6.11",
     "eslint": "10.14.0",
     "eslint-plugin-vue": "10.12.0",
     "openapi-typescript": "7.13.0",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "typescript-eslint": "8.72.1",
     "vitest": "5.1.0",
     "vue-eslint-parser": "10.4.2"
