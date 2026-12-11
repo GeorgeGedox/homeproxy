@@ -3,7 +3,7 @@
 # frontend/package.json (pnpm). Update these pins in a dedicated commit.
 [tools]
 python = "3.13.18" # same minor version as the Debian trixie base of haproxy:3.4
-uv = "0.13.7"
+uv = "0.13.13"
 node = "24.22.2" # build time only
 pnpm = "12.18.0"
 hadolint = "2.15.1"
