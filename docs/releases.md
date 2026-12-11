@@ -76,7 +76,7 @@ gh attestation verify oci://ghcr.io/georgegedox/homeproxy:0.2.1 --repo GeorgeGed
 
 [Renovate](https://docs.renovatebot.com/) keeps the versions of all parts up to date. Its settings are in `renovate.json`.
 
-- Renovate opens its pull requests into `dev` on Monday mornings. It ignores a release that is less than 3 days old.
+- Renovate opens its pull requests into `dev` on Mondays (UTC). It ignores a release that is less than 3 days old.
 - A new HAProxy patch and a security fix do not wait. Renovate opens their pull requests at any time.
 - A pull request merges by itself when all tests pass. These updates wait for the maintainer: a major version, also of a GitHub Action, a new HAProxy LTS branch and a new minor version of the CrowdSec SPOA bouncer. Renovate does not open a pull request for a new Python minor version, because Python follows the Debian version of the HAProxy image.
 

@@ -15,7 +15,7 @@
     "dependencies"
   ],
   "schedule": [
-    "before 4am on monday"
+    "on monday"
   ],
   "minimumReleaseAge": "3 days",
   "automerge": true,
