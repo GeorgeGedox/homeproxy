@@ -7,7 +7,7 @@ license = "MIT"
 dependencies = [
     "apscheduler==3.11.3",
     "argon2-cffi==25.1.0",
-    "cryptography==50.0.2",
+    "cryptography==51.0.1",
     "dnspython==2.9.2",
     "fastapi==0.136.1",
     "itsdangerous==2.2.0",
@@ -24,7 +24,7 @@ homeproxy = "homeproxy.cli:main"
 [dependency-groups]
 dev = [
     "httpx2==2.16.0",
-    "mypy==1.20.2",
+    "mypy==2.4.1",
     "pytest==9.0.3",
     "pytest-xdist==3.8.0",
     "ruff==0.15.12",
