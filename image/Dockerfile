@@ -11,7 +11,7 @@ ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402
 ARG NODE_IMAGE=node:24.22.2-trixie-slim@sha256:0820eaa85e07d0490446dd01d14707e17e6108a36988cf374899cd057eb3812d
 # Keep PNPM_VERSION and the node image in step with mise.toml.
 # renovate: datasource=npm depName=pnpm
-ARG PNPM_VERSION=12.18.0
+ARG PNPM_VERSION=12.28.0
 
 # ---- lego and uv: static binaries copied out of their pinned images ----------
 FROM ${LEGO_IMAGE} AS lego
