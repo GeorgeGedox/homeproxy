@@ -15,27 +15,27 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@playwright/test": "1.65.0",
-    "@types/node": "24.10.1",
-    "eslint": "10.14.0",
-    "eslint-plugin-vue": "10.12.0",
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "eslint-plugin-vue": "10.13.0",
     "openapi-typescript": "7.13.0",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.72.1",
-    "vitest": "5.1.0",
-    "vue-eslint-parser": "10.4.2"
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2",
+    "vue-eslint-parser": "10.5.1"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
-    "@iconify-json/lucide": "1.2.152",
-    "@nuxt/ui": "4.12.0",
-    "@unovis/ts": "1.7.1",
-    "@unovis/vue": "1.7.1",
-    "flag-icons": "7.6.0",
-    "nuxt": "4.6.4",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@iconify-json/lucide": "1.2.165",
+    "@nuxt/ui": "4.13.1",
+    "@unovis/ts": "1.8.1",
+    "@unovis/vue": "1.8.1",
+    "flag-icons": "7.7.0",
+    "nuxt": "4.7.1",
     "openapi-fetch": "0.17.0",
     "tailwindcss": "4.3.5",
-    "vue-tsc": "3.3.14"
+    "vue-tsc": "3.4.1"
   }
 }
