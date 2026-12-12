@@ -4,7 +4,7 @@
 [tools]
 python = "3.13.18" # same minor version as the Debian trixie base of haproxy:3.4
 uv = "0.13.13"
-node = "24.22.2" # build time only
+node = "24.24.0" # build time only
 pnpm = "12.28.0"
 hadolint = "2.15.1"
 shellcheck = "0.11.0"
