@@ -9,13 +9,13 @@ dependencies = [
     "argon2-cffi==25.1.0",
     "cryptography==50.0.2",
     "dnspython==2.9.2",
-    "fastapi==0.136.1",
+    "fastapi==0.166.0",
     "itsdangerous==2.2.0",
     "jinja2==3.1.6",
-    "libpass==1.9.3",
-    "pydantic==2.14.3",
+    "libpass==1.9.6",
+    "pydantic==2.14.4",
     "ruamel.yaml==0.19.1",
-    "uvicorn==0.46.0",
+    "uvicorn==0.56.0",
 ]
 
 [project.scripts]
@@ -23,15 +23,15 @@ homeproxy = "homeproxy.cli:main"
 
 [dependency-groups]
 dev = [
-    "httpx2==2.16.0",
+    "httpx2==2.18.1",
     "mypy==1.20.2",
-    "pytest==9.0.3",
+    "pytest==9.2.0",
     "pytest-xdist==3.8.0",
-    "ruff==0.15.12",
+    "ruff==0.17.6",
 ]
 
 [build-system]
-requires = ["hatchling==1.29.0"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
