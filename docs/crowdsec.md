@@ -232,7 +232,7 @@ services:
     # unchanged
 
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.8.2
+    image: crowdsecurity/crowdsec:v1.8.3
     environment:
       COLLECTIONS: crowdsecurity/haproxy
       # Registers HomeProxy's bouncer with this key on the first start.
