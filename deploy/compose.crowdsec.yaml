@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
 
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.8.2
+    image: crowdsecurity/crowdsec:v1.8.3
     environment:
       COLLECTIONS: crowdsecurity/haproxy crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
       # Registers HomeProxy's bouncer with this key on the first start.
