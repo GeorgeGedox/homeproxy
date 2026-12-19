@@ -18,8 +18,8 @@ from tests.conftest import wait_until
 from tests.integration.haproxy_live import docker
 
 CROWDSEC_IMAGE = (
-    "crowdsecurity/crowdsec:v1.8.2"
-    "@sha256:65b74942f7e7ed5c60fde4ac15fc4ba715904c398c8b16dd451f4907d90347d4"
+    "crowdsecurity/crowdsec:v1.8.3"
+    "@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42"
 )
 
 
