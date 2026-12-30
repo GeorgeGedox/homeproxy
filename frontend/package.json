@@ -16,18 +16,18 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.0",
-    "@types/node": "24.10.1",
+    "@types/node": "26.6.12",
     "eslint": "10.14.0",
     "eslint-plugin-vue": "10.12.0",
     "openapi-typescript": "7.13.0",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "typescript-eslint": "8.72.1",
     "vitest": "5.1.0",
     "vue-eslint-parser": "10.4.2"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/geist": "6.0.1",
+    "@fontsource-variable/geist-mono": "6.0.1",
     "@iconify-json/lucide": "1.2.152",
     "@nuxt/ui": "4.12.0",
     "@unovis/ts": "1.7.1",
