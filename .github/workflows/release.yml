@@ -35,9 +35,9 @@ jobs:
           # The release notes need the commits and tags since the last release.
           fetch-depth: 0
           fetch-tags: true
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.6
+          version: 2026.12.19
       - name: Read the version
         id: version
         run: |
@@ -75,9 +75,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.6
+          version: 2026.12.19
       # test-integration builds the image and smoke-tests it. test-e2e builds it again from the
       # cache, which gives the same image, so the saved image is the one all three suites tested.
       - name: Integration tests
