@@ -4,7 +4,7 @@
 # Renovate bumps these ARGs (renovate.json): keep the `# vX` comments on the
 # checksum lines, which tell it the version each checksum belongs to.
 
-ARG HAPROXY_IMAGE=haproxy:3.4.10@sha256:4eff623ebda98d7e7a456f2e6c416f29cb61db872cb726a2374aa34a03e0b8b6
+ARG HAPROXY_IMAGE=haproxy:3.4.11@sha256:6dc3d03965d4288ff2633b36459c9f2cc45cf4cebe6bced46cf21d9ea02311ba
 ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 ARG LEGO_IMAGE=goacme/lego:v5.10.3@sha256:0fa29493509862be957ae838f71b1694dc62f57bd39deedad339b9d62d43bbf3
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8
